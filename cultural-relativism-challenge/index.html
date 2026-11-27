@@ -855,7 +855,16 @@ function stampSVG(i, fresh) {
     '<text x="60" y="72" text-anchor="middle" fill="currentColor" stroke="none" font-family="Courier New,monospace" font-size="7.5">' + date + '</text></g></svg>';
 }
 
-const STAMPER = '<svg class="stamper" viewBox="0 0 100 130" aria-hidden="true"><ellipse cx="50" cy="16" rx="22" ry="14" fill="#5b5a56" stroke="#161616" stroke-width="2.4"/><path d="M42 26 C42 46 40 58 34 70 H66 C60 58 58 46 58 26 Z" fill="#7a7974" stroke="#161616" stroke-width="2.4"/><rect x="14" y="70" width="72" height="24" rx="4" fill="#9c9a94" stroke="#161616" stroke-width="2.4"/><path d="M20 76 H80" stroke="#161616" stroke-width="1" opacity=".4"/><rect x="18" y="94" width="64" height="12" rx="2" fill="#c0202b" stroke="#161616" stroke-width="2.2"/><path d="M44 10 C48 7 54 7 58 9" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".6"/></svg>';
+const STAMPER = '<svg class="stamper" viewBox="0 0 100 130" aria-hidden="true">' +
+  '<ellipse cx="50" cy="14" rx="18" ry="11" fill="#5b5a56" stroke="#161616" stroke-width="2.4"/><path d="M43 10 C47 7 53 7 57 9" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".55"/>' +
+  '<path d="M43 23 C43 40 41 52 36 62 H64 C59 52 57 40 57 23 Z" fill="#7a7974" stroke="#161616" stroke-width="2.4"/>' +
+  '<path d="M12 72 V90 A38 10 0 0 0 88 90 V72 Z" fill="#9c9a94" stroke="#161616" stroke-width="2.4"/>' +
+  '<ellipse cx="50" cy="72" rx="38" ry="10" fill="#b4b2ac" stroke="#161616" stroke-width="2.4"/>' +
+  '<ellipse cx="50" cy="70" rx="15" ry="5" fill="#7a7974" stroke="#161616" stroke-width="1.6"/>' +
+  '<path d="M16 92 V100 A34 9 0 0 0 84 100 V92" fill="#c0202b" stroke="#161616" stroke-width="2.2"/>' +
+  '<path d="M16 92 A34 9 0 0 0 84 92" fill="none" stroke="#161616" stroke-width="1.2" opacity=".5"/>' +
+  '<path d="M22 84 A30 7 0 0 0 40 89" fill="none" stroke="#fff" stroke-width="1.6" opacity=".45"/></svg>';
+
 function stampZone(i, animate) {
   const specks = animate ? [[-58,-20],[54,-30],[-40,42],[48,40],[0,-60],[-64,14],[62,8]].map(([x,y]) => '<i class="speck" style="--dx:' + x + 'px;--dy:' + y + 'px"></i>').join('') : '';
   return '<div class="stampzone' + (animate && !REDUCE ? ' go' : '') + '">' + stampSVG(i) + (animate && !REDUCE ? STAMPER + specks : '') + '</div>';
