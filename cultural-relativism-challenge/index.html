@@ -879,16 +879,17 @@ function junkWord(w) {
   if (w.length > 22) return true;
   return KEYRUNS.some(k => w.includes(k));
 }
-function textCheck(s, prompt) {
+function textCheck(s, prompt, min) {
+  min = min || MIN_WORDS;
   const words = (String(s || '').toLowerCase().match(/[a-zà-ÿ’']+/g) || []).map(w => w.replace(/[’']/g, ''));
   const n = words.length;
   if (!n) return {ok:false, n, kind:'empty'};
   const long = words.filter(w => w.length >= 3);
   const junk = long.filter(junkWord).length / Math.max(1, long.length);
   if (junk > .2) return {ok:false, n, kind:'junk'};
-  if (n < MIN_WORDS) return {ok:false, n, kind:'short'};
+  if (n < min) return {ok:false, n, kind:'short', min};
   const stop = words.filter(w => STOP.has(w)).length / n;
-  if (stop < .14) return {ok:false, n, kind:'junk'};
+  if (stop < (n < 14 ? .1 : .14)) return {ok:false, n, kind:'junk'};
   if (new Set(words).size / n < .35) return {ok:false, n, kind:'repeat'};
   if (prompt) {
     const pw = (prompt.toLowerCase().match(/[a-z’']+/g) || []).map(w => w.replace(/[’']/g, ''));
@@ -896,18 +897,27 @@ function textCheck(s, prompt) {
     let hit = 0, tot = 0; for (let i = 0; i + 4 <= n; i++) { tot++; if (grams.has(words.slice(i, i + 4).join(' '))) hit++ }
     if (tot && hit / tot > .5) return {ok:false, n, kind:'copy'};
   }
-  return {ok:true, n, kind:'ok'};
+  return {ok:true, n, kind:'ok', min};
 }
 const CHECK_MSG = {
-  empty: 'Write your notebook entry first — two or three sentences in your own words.',
-  short: n => 'A little more, please — at least ' + MIN_WORDS + ' words (you have ' + n + '). Two or three honest sentences is plenty.',
+  empty: 'Write this one first — a few words won’t do; use real sentences in your own words.',
+  short: (n, min) => 'A little more, please — at least ' + min + ' words here (you have ' + n + ').',
   junk: 'Hmm. That reads like keyboard static, not field notes. Write real sentences in your own words — spelling doesn’t have to be perfect.',
   repeat: 'That’s a lot of the same words over and over. Tell me what you actually think, in a few different sentences.',
   copy: 'That looks like the question copied back to me. Answer it in your own words instead.'
 };
-function checkHint(r) {
-  if (r.ok) return '<span class="ok">✓ Ready to stamp</span> · ' + r.n + ' words';
-  if (r.kind === 'empty' || r.kind === 'short') return r.n + ' / ' + MIN_WORDS + ' words';
+// every writing box: minimum words, required?, or one-of group (films or the non-graphic alternative)
+function fieldRule(key) {
+  if (/^reflection-/.test(key)) return {min:MIN_WORDS, req:true, name:'your field notebook entry'};
+  if (key === 'wari-hypothesis') return {min:8, req:true, name:'your initial hypothesis'};
+  if (key === 'seal-before') return {min:8, req:true, name:'your initial position'};
+  if (/^seal-(one|two|alt)$/.test(key)) return {min:8, group:'seal-view', name:{'seal-one':'your film 1 response', 'seal-two':'your film 2 response', 'seal-alt':'your comparison of the two positions'}[key]};
+  return {min:8, name:'that notebook box'};
+}
+function promptOf(t) { const l = t.closest('label'); return l ? l.textContent : '' }
+function checkHint(r, min, okText) {
+  if (r.ok) return '<span class="ok">✓ ' + (okText || 'Looks good') + '</span> · ' + r.n + ' words';
+  if (r.kind === 'empty' || r.kind === 'short') return r.n + ' / ' + min + ' words';
   return '<span class="bad">' + (r.kind === 'copy' ? 'Use your own words, not the question’s.' : r.kind === 'repeat' ? 'Too repetitive — vary your sentences.' : 'This doesn’t look like real sentences yet.') + '</span> · ' + r.n + ' words';
 }
 
@@ -1083,15 +1093,21 @@ function mission(i) {
       '<h2>' + esc(m.title) + '</h2><div class="meta"><span>Mission <b>' + (i + 1) + '</b> of 8</span><span>Worth <b>' + m.points + '</b> pts</span><span id="mscore">Earned <b>' + pts(i) + '</b></span></div>' +
       '<div class="sec">Briefing &amp; evidence</div><div class="brief" id="brief">' + m.body + '</div>' +
       '<div class="sec">Field checks</div><div id="checks"></div>' +
-      '<div class="sec">Field notebook</div><div class="brief"><label>' + esc(m.reflection) + '<textarea data-note="reflection-' + i + '"></textarea></label><div class="tcheck" id="tcheck" aria-live="polite"></div></div>' +
+      '<div class="sec">Field notebook</div><div class="brief"><label>' + esc(m.reflection) + '<textarea data-note="reflection-' + i + '"></textarea></label></div>' +
       '<div class="done-row" id="doneRow"></div>' +
     '</article></section>';
   honey($('#gH'), {pose:HEAVY[i] ? 'idle' : 'notes', draw:true, dur:2.2});
   say($('#gS'), INTRO[i]);
   // notebook fields
-  app.querySelectorAll('textarea[data-note]').forEach(t => { t.value = state.notes[t.dataset.note] || ''; t.oninput = () => { state.notes[t.dataset.note] = t.value; saveSoon(); if (t.dataset.note === 'reflection-' + i) hint() } });
-  const hint = () => { const el = $('#tcheck'); if (el && !state.done[i]) el.innerHTML = checkHint(textCheck(state.notes['reflection-' + i], m.reflection)) };
-  hint();
+  app.querySelectorAll('textarea[data-note]').forEach(t => {
+    const key = t.dataset.note, rule = fieldRule(key);
+    t.value = state.notes[key] || '';
+    const h = document.createElement('div'); h.className = 'tcheck'; h.setAttribute('aria-live', 'polite');
+    const label = t.closest('label'); (label || t).after(h);
+    const upd = () => { h.innerHTML = state.done[i] && !t.value.trim() ? '' : (rule.req || rule.group || t.value.trim() ? checkHint(textCheck(t.value, promptOf(t), rule.min), rule.min, /^reflection-/.test(key) ? 'Ready to stamp' : 'Looks good') + (rule.group && !t.value.trim() ? ' · <i>film 1, film 2 or the alternative — one is enough</i>' : '') : '') };
+    t.oninput = () => { state.notes[key] = t.value; saveSoon(); upd() };
+    upd();
+  });
   // first definition in the mirror (mission 8)
   const ini = $('#initial'); if (ini) ini.outerHTML = '<div class="mirrorNote"><small>Your first definition · Mission 1</small>' + esc(state.notes['reflection-0'] || 'Not recorded yet — Mission 1 asks for it.') + '</div>';
   // films: local files in the SCORM package; YouTube on the beta site or if a file can't load
@@ -1150,8 +1166,22 @@ function renderDone(i, fresh) {
 function complete(i) {
   const msg = $('#msg'), m = M[i];
   if (m.qs.some((q, j) => state.answers[i + '-' + j] === undefined)) { msg.textContent = 'Answer all the field checks first.'; say($('#gS'), 'Not so fast — finish the field checks, then we’ll stamp it.'); return }
-  const chk = textCheck(state.notes['reflection-' + i], m.reflection);
-  if (!chk.ok) { const t = CHECK_MSG[chk.kind]; const line = typeof t === 'function' ? t(chk.n) : t; msg.textContent = chk.kind === 'short' || chk.kind === 'empty' ? 'Your notebook entry needs at least ' + MIN_WORDS + ' words.' : 'Your notebook entry needs real sentences.'; say($('#gS'), line); honey($('#gH'), {pose:'idle', brow:'up'}, true); const ta = $('textarea[data-note="reflection-' + i + '"]'); ta.focus(); ta.scrollIntoView({behavior:REDUCE ? 'auto' : 'smooth', block:'center'}); return }
+  const fields = [...app.querySelectorAll('textarea[data-note]')];
+  let bad = null, groups = {};
+  for (const t of fields) {
+    const key = t.dataset.note, rule = fieldRule(key), val = t.value, r = textCheck(val, promptOf(t), rule.min);
+    if (rule.group) { groups[rule.group] = groups[rule.group] || {ok:false, first:t, rule}; if (r.ok) groups[rule.group].ok = true; if (val.trim() && !r.ok && !bad) bad = {t, r, rule}; continue }
+    if ((rule.req || val.trim()) && !r.ok && !bad) bad = {t, r, rule};
+  }
+  if (!bad) for (const g2 of Object.values(groups)) if (!g2.ok) { bad = {t:g2.first, r:{ok:false, n:0, kind:'empty'}, rule:g2.rule, group:true}; break }
+  if (bad) {
+    const tpl = CHECK_MSG[bad.r.kind], line = typeof tpl === 'function' ? tpl(bad.r.n, bad.rule.min) : tpl;
+    const what = bad.group ? 'a response to film 1, film 2 or the non-graphic alternative — one is enough' : bad.rule.name;
+    msg.textContent = bad.group ? 'Write about film 1, film 2 or the alternative first (one is enough).' : 'Check ' + what + ' first.';
+    say($('#gS'), bad.group ? 'Before I stamp this: write a few sentences about film 1, film 2 or the non-graphic alternative. One is enough.' : 'Before I stamp this — ' + what + '. ' + line);
+    honey($('#gH'), {pose:'idle', brow:'up'}, true);
+    const d = bad.t.closest('details'); if (d) d.open = true;
+    bad.t.focus({preventScroll:true}); bad.t.scrollIntoView({behavior:REDUCE ? 'auto' : 'smooth', block:'center'}); return }
   state.done[i] = true; justStamped = i; save();
   $('#mscore').innerHTML = 'Earned <b>' + pts(i) + '</b>';
   renderDone(i, true);
