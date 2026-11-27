@@ -221,16 +221,23 @@ textarea{display:block;width:100%;min-height:120px;margin-top:6px;font-family:va
 .cleared .stampzone{left:18px;top:12px}
 .visa .stampzone{right:8px;bottom:6px;width:84px;height:84px}
 .stampzone .stamp{position:absolute;left:0;top:0;width:100%;height:100%}
-.stampzone.go .stamp{opacity:0;animation:inkIn .3s ease-out .62s forwards}
-@keyframes inkIn{0%{opacity:0;transform:rotate(-12deg) scale(1.12);filter:blur(1px)}60%{opacity:1}100%{opacity:.9;transform:rotate(-12deg) scale(1);filter:none}}
-.stamper{position:absolute;left:50%;bottom:12%;width:118%;margin-left:-59%;pointer-events:none;z-index:5;opacity:0;transform-origin:50% 100%}
-.stampzone.go .stamper{animation:stamper 1.5s cubic-bezier(.45,0,.3,1) .05s forwards}
-@keyframes stamper{0%{opacity:0;transform:translateY(-150%) rotate(-14deg)}14%{opacity:1}36%{transform:translateY(-6%) rotate(-4deg)}42%{transform:translateY(8%) rotate(-2deg) scale(1.04,.9)}52%{transform:translateY(6%) rotate(-2deg) scale(1,1)}64%{opacity:1;transform:translateY(4%) rotate(-2deg)}100%{opacity:0;transform:translateY(-170%) rotate(10deg)}}
-.speck{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:var(--red);opacity:0}
-.stampzone.go .speck{animation:speck .5s ease-out .62s forwards}
+.stampzone.go .stamp{opacity:0;animation:inkIn .28s ease-out .52s forwards}
+@keyframes inkIn{0%{opacity:0;transform:rotate(-12deg) scale(1.08)}100%{opacity:.9;transform:rotate(-12deg) scale(1)}}
+.stamper{position:absolute;left:50%;bottom:12%;width:118%;margin-left:-59%;pointer-events:none;z-index:5;opacity:0;transform-origin:50% 100%;will-change:transform,opacity}
+.stampzone.go .stamper{animation:stamper 1.3s linear forwards}
+@keyframes stamper{
+  0%{opacity:0;transform:translate3d(0,-160%,0) rotate(-12deg);animation-timing-function:cubic-bezier(.55,0,.85,.45)}
+  10%{opacity:1}
+  40%{opacity:1;transform:translate3d(0,0,0) rotate(-3deg) scale(1,1);animation-timing-function:ease-out}
+  46%{transform:translate3d(0,3%,0) rotate(-3deg) scale(1.03,.94);animation-timing-function:ease-in-out}
+  54%{transform:translate3d(0,0,0) rotate(-3deg) scale(1,1)}
+  66%{opacity:1;transform:translate3d(0,0,0) rotate(-3deg);animation-timing-function:cubic-bezier(.45,0,.25,1)}
+  100%{opacity:0;transform:translate3d(0,-170%,0) rotate(8deg)}}
+.speck{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:var(--red);opacity:0;will-change:transform,opacity}
+.stampzone.go .speck{animation:speck .45s ease-out .52s forwards}
 @keyframes speck{0%{opacity:.9;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1)}}
-.thump{animation:thump .32s ease-out .62s}
-@keyframes thump{0%{transform:none}30%{transform:translateY(3px) scale(.995)}60%{transform:translateY(-1px)}100%{transform:none}}
+.thump{animation:thump .28s ease-out .52s}
+@keyframes thump{0%{transform:none}35%{transform:translateY(3px)}70%{transform:translateY(-1px)}100%{transform:none}}
 @media print{.bar,.noprint{display:none!important}body{background:#fff}.report{box-shadow:none;border:0}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}.glint{display:none}}
 </style>
@@ -885,9 +892,15 @@ const STAMPER = '<svg class="stamper" viewBox="0 0 100 130" aria-hidden="true">'
 
 function stampZone(i, animate) {
   const specks = animate ? [[-58,-20],[54,-30],[-40,42],[48,40],[0,-60],[-64,14],[62,8]].map(([x,y]) => '<i class="speck" style="--dx:' + x + 'px;--dy:' + y + 'px"></i>').join('') : '';
-  return '<div class="stampzone' + (animate && !REDUCE ? ' go' : '') + '">' + stampSVG(i) + (animate && !REDUCE ? STAMPER + specks : '') + '</div>';
+  return '<div class="stampzone' + (animate && !REDUCE ? ' armed' : '') + '">' + stampSVG(i) + (animate && !REDUCE ? STAMPER + specks : '') + '</div>';
 }
 let justStamped = null;
+const ARMED_CSS = document.createElement('style'); ARMED_CSS.textContent = '.stampzone.armed .stamp{opacity:0}'; document.head.appendChild(ARMED_CSS);
+function fireStamp(scope, thumpEl, delay) {
+  const z = scope.querySelector('.stampzone.armed'); if (!z) return;
+  setTimeout(() => { z.classList.remove('armed'); z.classList.add('go'); if (thumpEl) thumpEl.classList.add('thump') }, delay || 0);
+}
+function scrollToEl(el, offset, smooth) { if (!el) return; const y = el.getBoundingClientRect().top + window.scrollY - (offset || 72); window.scrollTo({top: Math.max(0, y), behavior: smooth && !REDUCE ? 'smooth' : 'auto'}) }
 
 /* ---------- the antique mirror (home page) ---------- */
 function mirrorSVG() {
@@ -1001,7 +1014,7 @@ function passport() {
       (state.done[i] ? stampZone(i, justStamped === i) : '<div class="slot">awaiting<br>stamp</div>') + '<span class="go">' + (state.done[i] ? 'Review' : (Object.keys(state.answers).some(k => k.indexOf(i + '-') === 0) ? 'Continue' : 'Open')) + ' →</span></button>').join('') + '</div>' +
     (n === 8 ? '<div class="finale"><div class="saba">' + Saba.svg() + '</div><div><h3>Passport complete</h3><p style="margin:0 0 10px">Saba has come to inspect your stamps. He approves.</p><button class="btn" id="toRep">Open your field report</button></div></div>' : '') +
     '</div></section>';
-  if (justStamped !== null) { const v = app.querySelector('.visa[data-i="' + justStamped + '"]'); if (v) v.classList.add('thump'); justStamped = null }
+  if (justStamped !== null) { const v = app.querySelector('.visa[data-i="' + justStamped + '"]'); if (v) { scrollToEl(v, 120, false); fireStamp(v, v, 350) } justStamped = null }
   honey($('#gH'), {pose:n === 8 ? 'point' : 'idle', mouth:n === 8 ? 'grin' : 'smirk'});
   say($('#gS'), line);
   app.querySelectorAll('.visa').forEach(b => b.onclick = () => nav(+b.dataset.i));
@@ -1060,14 +1073,16 @@ function answer(i, j, k) {
   honey($('#gH'), ok ? (calm ? {pose:'notes', mouth:'smirk'} : {pose:'point', mouth:'grin'}) : (calm ? {pose:'idle', brow:'up'} : {pose:'oops', mouth:'o', brow:'up'}), true);
   say($('#gS'), msg, ok ? 'ok' : null);
   $('#live').textContent = (ok ? 'Correct. ' : 'Not quite. ') + q[3];
-  const nxt = $('#c' + (j + 1)); if (nxt) { const b = nxt.querySelector('.opt'); if (b) setTimeout(() => nxt.scrollIntoView({behavior:REDUCE ? 'auto' : 'smooth', block:'nearest'}), 80) }
+  const nxt = $('#c' + (j + 1));
+  const target = nxt || $('textarea[data-note="reflection-' + i + '"]').closest('.brief').previousElementSibling;
+  setTimeout(() => { if (target && target.isConnected) scrollToEl(target, 72, true) }, REDUCE ? 0 : 900);
   renderDone(i, false);
 }
 function renderDone(i, fresh) {
   const row = $('#doneRow'), m = M[i];
   if (state.done[i]) {
     const next = M.findIndex((x, k) => !state.done[k]);
-    row.outerHTML = '<div class="cleared' + (fresh && !REDUCE ? ' thump' : '') + '" id="doneRow">' + stampZone(i, fresh) + '<h3>Mission ' + pad(i + 1) + ' cleared · ' + pts(i) + ' / ' + m.points + ' pts</h3><p style="margin:0 0 10px">Your notebook entry is saved. You can keep editing it; changes save automatically.</p>' +
+    row.outerHTML = '<div class="cleared" id="doneRow">' + stampZone(i, fresh) + '<h3>Mission ' + pad(i + 1) + ' cleared · ' + pts(i) + ' / ' + m.points + ' pts</h3><p style="margin:0 0 10px">Your notebook entry is saved. You can keep editing it; changes save automatically.</p>' +
       '<div class="done-row">' + (next >= 0 ? '<button class="btn" id="nx">Mission ' + (next + 1) + ': ' + esc(M[next].title) + ' →</button>' : '<button class="btn" id="rp">Open your field report</button>') + '<button class="btn ghost" id="bp">Back to passport</button></div></div>';
     if ($('#nx')) $('#nx').onclick = () => nav(next);
     if ($('#rp')) $('#rp').onclick = () => nav('report');
@@ -1084,11 +1099,15 @@ function complete(i) {
   state.done[i] = true; justStamped = i; save();
   $('#mscore').innerHTML = 'Earned <b>' + pts(i) + '</b>';
   renderDone(i, true);
-  const n = nDone();
-  honey($('#gH'), HEAVY[i] ? {pose:'notes', mouth:'smirk'} : {pose:'point', mouth:'grin'}, true);
-  say($('#gS'), n === 8 ? 'That’s the last stamp. Your passport is complete — go see who turned up on the passport page.' : HEAVY[i] ? 'Stamped. That was a difficult case, handled carefully. Take a breath before the next one.' : 'Stamped and filed. ' + (8 - n) + ' to go.', 'ok');
+  const n = nDone(), row = $('#doneRow');
+  const r = row.getBoundingClientRect(), needScroll = r.top < 60 || r.bottom > innerHeight - 10;
+  if (needScroll) row.scrollIntoView({behavior:REDUCE ? 'auto' : 'smooth', block:'center'});
+  fireStamp(row, row, needScroll && !REDUCE ? 550 : 60);
   $('#live').textContent = 'Mission ' + (i + 1) + ' stamped.';
-  setTimeout(() => $('#doneRow') && $('#doneRow').scrollIntoView({behavior:REDUCE ? 'auto' : 'smooth', block:'center'}), 60);
+  setTimeout(() => {
+    honey($('#gH'), HEAVY[i] ? {pose:'notes', mouth:'smirk'} : {pose:'point', mouth:'grin'}, true);
+    say($('#gS'), n === 8 ? 'That’s the last stamp. Your passport is complete — go see who turned up on the passport page.' : HEAVY[i] ? 'Stamped. That was a difficult case, handled carefully. Take a breath before the next one.' : 'Stamped and filed. ' + (8 - n) + ' to go.', 'ok');
+  }, REDUCE ? 0 : (needScroll ? 1900 : 1400));
 }
 
 /* ---------- FIELD REPORT ---------- */
