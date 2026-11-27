@@ -221,23 +221,24 @@ textarea{display:block;width:100%;min-height:120px;margin-top:6px;font-family:va
 .cleared .stampzone{left:18px;top:12px}
 .visa .stampzone{right:8px;bottom:6px;width:84px;height:84px}
 .stampzone .stamp{position:absolute;left:0;top:0;width:100%;height:100%}
-.stampzone.go .stamp{opacity:0;animation:inkIn .28s ease-out .52s forwards}
-@keyframes inkIn{0%{opacity:0;transform:rotate(-12deg) scale(1.08)}100%{opacity:.9;transform:rotate(-12deg) scale(1)}}
-.stamper{position:absolute;left:50%;bottom:12%;width:118%;margin-left:-59%;pointer-events:none;z-index:5;opacity:0;transform-origin:50% 100%;will-change:transform,opacity}
-.stampzone.go .stamper{animation:stamper 1.3s linear forwards}
+.stampzone .stamp{will-change:opacity}
+.stampzone.go .stamp{opacity:0;animation:inkIn .35s ease-out .62s forwards}
+@keyframes inkIn{from{opacity:0}to{opacity:.9}}
+.stamper{position:absolute;left:50%;bottom:12%;width:118%;margin-left:-59%;pointer-events:none;z-index:5;opacity:0;transform-origin:50% 100%;will-change:transform,opacity;backface-visibility:hidden}
+.stampzone.go .stamper{animation:stamper 1.7s linear forwards}
 @keyframes stamper{
-  0%{opacity:0;transform:translate3d(0,-160%,0) rotate(-12deg);animation-timing-function:cubic-bezier(.55,0,.85,.45)}
-  10%{opacity:1}
-  40%{opacity:1;transform:translate3d(0,0,0) rotate(-3deg) scale(1,1);animation-timing-function:ease-out}
-  46%{transform:translate3d(0,3%,0) rotate(-3deg) scale(1.03,.94);animation-timing-function:ease-in-out}
-  54%{transform:translate3d(0,0,0) rotate(-3deg) scale(1,1)}
-  66%{opacity:1;transform:translate3d(0,0,0) rotate(-3deg);animation-timing-function:cubic-bezier(.45,0,.25,1)}
-  100%{opacity:0;transform:translate3d(0,-170%,0) rotate(8deg)}}
-.speck{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:var(--red);opacity:0;will-change:transform,opacity}
-.stampzone.go .speck{animation:speck .45s ease-out .52s forwards}
-@keyframes speck{0%{opacity:.9;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1)}}
-.thump{animation:thump .28s ease-out .52s}
-@keyframes thump{0%{transform:none}35%{transform:translateY(3px)}70%{transform:translateY(-1px)}100%{transform:none}}
+  0%{opacity:0;transform:translate3d(0,-150%,0) rotate(-10deg);animation-timing-function:cubic-bezier(.42,0,.9,.55)}
+  8%{opacity:1}
+  36%{opacity:1;transform:translate3d(0,0,0) rotate(-3deg) scale(1,1);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+  41%{transform:translate3d(0,2.5%,0) rotate(-3deg) scale(1.025,.95);animation-timing-function:cubic-bezier(.4,0,.4,1)}
+  49%{transform:translate3d(0,-1.5%,0) rotate(-3deg) scale(.995,1.01);animation-timing-function:cubic-bezier(.4,0,.4,1)}
+  56%{transform:translate3d(0,0,0) rotate(-3deg) scale(1,1)}
+  64%{transform:translate3d(0,0,0) rotate(-3deg);animation-timing-function:cubic-bezier(.5,0,.3,1)}
+  88%{opacity:1}
+  100%{opacity:0;transform:translate3d(0,-160%,0) rotate(6deg)}}
+.speck{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--red);opacity:0;will-change:transform,opacity}
+.stampzone.go .speck{animation:speck .5s cubic-bezier(.2,.7,.3,1) .62s forwards}
+@keyframes speck{0%{opacity:.9;transform:translate3d(0,0,0) scale(.4)}100%{opacity:0;transform:translate3d(var(--dx),var(--dy),0) scale(1)}}
 @media print{.bar,.noprint{display:none!important}body{background:#fff}.report{box-shadow:none;border:0}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}.glint{display:none}}
 </style>
@@ -898,7 +899,7 @@ let justStamped = null;
 const ARMED_CSS = document.createElement('style'); ARMED_CSS.textContent = '.stampzone.armed .stamp{opacity:0}'; document.head.appendChild(ARMED_CSS);
 function fireStamp(scope, thumpEl, delay) {
   const z = scope.querySelector('.stampzone.armed'); if (!z) return;
-  setTimeout(() => { z.classList.remove('armed'); z.classList.add('go'); if (thumpEl) thumpEl.classList.add('thump') }, delay || 0);
+  setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { z.classList.remove('armed'); z.classList.add('go') })), delay || 0);
 }
 function scrollToEl(el, offset, smooth) { if (!el) return; const y = el.getBoundingClientRect().top + window.scrollY - (offset || 72); window.scrollTo({top: Math.max(0, y), behavior: smooth && !REDUCE ? 'smooth' : 'auto'}) }
 
@@ -1102,12 +1103,12 @@ function complete(i) {
   const n = nDone(), row = $('#doneRow');
   const r = row.getBoundingClientRect(), needScroll = r.top < 60 || r.bottom > innerHeight - 10;
   if (needScroll) row.scrollIntoView({behavior:REDUCE ? 'auto' : 'smooth', block:'center'});
-  fireStamp(row, row, needScroll && !REDUCE ? 550 : 60);
+  fireStamp(row, row, needScroll && !REDUCE ? 750 : 120);
   $('#live').textContent = 'Mission ' + (i + 1) + ' stamped.';
   setTimeout(() => {
     honey($('#gH'), HEAVY[i] ? {pose:'notes', mouth:'smirk'} : {pose:'point', mouth:'grin'}, true);
     say($('#gS'), n === 8 ? 'That’s the last stamp. Your passport is complete — go see who turned up on the passport page.' : HEAVY[i] ? 'Stamped. That was a difficult case, handled carefully. Take a breath before the next one.' : 'Stamped and filed. ' + (8 - n) + ' to go.', 'ok');
-  }, REDUCE ? 0 : (needScroll ? 1900 : 1400));
+  }, REDUCE ? 0 : (needScroll ? 2700 : 2000));
 }
 
 /* ---------- FIELD REPORT ---------- */
