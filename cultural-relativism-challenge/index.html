@@ -909,9 +909,9 @@ const CHECK_MSG = {
 // every writing box: minimum words, required?, or one-of group (films or the non-graphic alternative)
 function fieldRule(key) {
   if (/^reflection-/.test(key)) return {min:MIN_WORDS, req:true, name:'your field notebook entry'};
-  if (key === 'wari-hypothesis') return {min:8, req:true, name:'your initial hypothesis'};
-  if (key === 'seal-before') return {min:8, req:true, name:'your initial position'};
-  if (/^seal-(one|two|alt)$/.test(key)) return {min:8, group:'seal-view', name:{'seal-one':'your film 1 response', 'seal-two':'your film 2 response', 'seal-alt':'your comparison of the two positions'}[key]};
+  if (key === 'wari-hypothesis') return {min:8, name:'your initial hypothesis'};
+  if (key === 'seal-before') return {min:8, name:'your initial position'};
+  if (/^seal-(one|two|alt)$/.test(key)) return {min:8, name:{'seal-one':'your film 1 response', 'seal-two':'your film 2 response', 'seal-alt':'your comparison of the two positions'}[key]};
   return {min:8, name:'that notebook box'};
 }
 function promptOf(t) { const l = t.closest('label'); return l ? l.textContent : '' }
@@ -1104,7 +1104,7 @@ function mission(i) {
     t.value = state.notes[key] || '';
     const h = document.createElement('div'); h.className = 'tcheck'; h.setAttribute('aria-live', 'polite');
     const label = t.closest('label'); (label || t).after(h);
-    const upd = () => { h.innerHTML = state.done[i] && !t.value.trim() ? '' : (rule.req || rule.group || t.value.trim() ? checkHint(textCheck(t.value, promptOf(t), rule.min), rule.min, /^reflection-/.test(key) ? 'Ready to stamp' : 'Looks good') + (rule.group && !t.value.trim() ? ' · <i>film 1, film 2 or the alternative — one is enough</i>' : '') : '') };
+    const upd = () => { h.innerHTML = !rule.req && !t.value.trim() ? (state.done[i] ? '' : '<i>Optional — leave blank, or write at least ' + rule.min + ' words</i>') : (rule.req || rule.group || t.value.trim() ? checkHint(textCheck(t.value, promptOf(t), rule.min), rule.min, /^reflection-/.test(key) ? 'Ready to stamp' : 'Looks good') + (rule.group && !t.value.trim() ? ' · <i>film 1, film 2 or the alternative — one is enough</i>' : '') : '') };
     t.oninput = () => { state.notes[key] = t.value; saveSoon(); upd() };
     upd();
   });
